@@ -130,6 +130,14 @@ live in the `STORY` data in `index.html`, easy to rewrite.
 - Every touch outside the pad is attack space, including the area above
   the pad where enemies can now be tapped. A tap on the pad itself is
   movement only and never fires an armed ability.
+- Heading-locked camera: the pad sets a desired heading relative to
+  the camera when that stick direction is chosen, the orb turns to it
+  quickly and travels along its heading, and the camera springs in
+  behind its back with a slight lag. During a sharp turn the orb side
+  shows briefly before the camera settles. Holding a direction settles
+  on that heading, sweeping the stick arcs around, stick down makes a
+  U-turn and the camera swings behind. Boost and melee go along the
+  heading; melee auto-faces the nearest shape in a wide front cone.
 - Melee button beside Boost, different per orb, short range, aura scales
   it: Flame Arc, Spark Palm, Bomb Punch, Ripple Palm, Robot Fist. Swap trades
   places with shapes or objects and leaves a bomb; buildings stay put, the

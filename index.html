@@ -3879,7 +3879,7 @@ const state = {
 };
 const player = {
   pos: new THREE.Vector3(0, 0, 9.5), vel: new THREE.Vector3(),
-  facing: Math.PI, walkPhase: 0, moving: false,
+  facing: Math.PI, headingTarget: Math.PI, walkPhase: 0, moving: false,
   dashT: 0, dashDir: new THREE.Vector3(0, 0, -1), dashCd: 0,
   lastMoveDir: new THREE.Vector3(0, 0, -1),
   attackT: 0, iframes: 0, model: null, parts: null, cfg: CHARACTERS[selectedIndex]
@@ -4038,21 +4038,26 @@ function chooseSpawnPoint(minDist, boss, maxDist) {
     .filter(c => !activeDestructibles().some(d =>
       !d.dead && d.spec.radius > 1.2 &&
       Math.hypot(c.x - d.pos.x, c.z - d.pos.z) < d.spec.radius + 1.1));
-  if (boss) {
-    /* Bosses walk in from the far end of the field. */
-    const farZ = player.pos.z > -4 ? ARENA.zMin + 1.4 : ARENA.zMax - 1.0;
-    const far = cands.filter(c => Math.abs(c.z - farZ) < 1.2);
-    if (far.length) cands = far;
-  }
-  /* Behind view: monsters come from the front and sides, not
-     from behind the camera, when such points exist. */
+  /* Heading-locked view: monsters come from in front of the
+     character heading and inside the lagging camera view, not
+     from behind either, when such points exist. Bosses use the
+     far front arc so they walk into what the character sees. */
+  const headX = Math.sin(player.facing), headZ = Math.cos(player.facing);
   const fwdX = Math.sin(camYaw), fwdZ = Math.cos(camYaw);
-  const front = cands.filter(c => {
+  const dotTo = (c, fx, fz) => {
     const dx = c.x - player.pos.x, dz = c.z - player.pos.z;
     const d = Math.hypot(dx, dz) || 1;
-    return (dx * fwdX + dz * fwdZ) / d > -0.25;
-  });
-  if (front.length >= 3) cands = front;
+    return (dx * fx + dz * fz) / d;
+  };
+  if (boss) {
+    const bossFront = cands.filter(c =>
+      dotTo(c, headX, headZ) > 0.2 && dotTo(c, fwdX, fwdZ) > -0.35);
+    if (bossFront.length) cands = bossFront;
+  } else {
+    const front = cands.filter(c =>
+      dotTo(c, headX, headZ) > -0.15 && dotTo(c, fwdX, fwdZ) > -0.5);
+    if (front.length >= 3) cands = front;
+  }
   /* A little away, not across the whole map: prefer a distance
      band so shapes arrive in good time but never rush in. */
   const cap = maxDist || (boss ? 34 : 21);
@@ -4267,7 +4272,9 @@ function resetPlayer(x, z) {
   player.pos.set(x === undefined ? LEVEL1.start.x : x, 0,
     z === undefined ? LEVEL1.start.z : z);
   player.vel.set(0, 0, 0);
-  player.facing = Math.PI; camYaw = Math.PI; camSnap = true;
+  player.facing = Math.PI; player.headingTarget = Math.PI;
+  camYaw = Math.PI; camYawVel = 0; headingAnchorYaw = null;
+  headingAnchorStick = null; camSnap = true;
   player.dashT = 0; player.dashCd = 0; player.attackT = 0; player.iframes = 0;
   state.melee.cd = 0; state.melee.robotT = 0;
   player.lastMoveDir.set(0, 0, -1); player.dashDir.set(0, 0, -1);
@@ -4411,6 +4418,7 @@ function fireProjectile(target, damage, opts) {
 }
 function faceToward(p) {
   player.facing = Math.atan2(p.x - player.pos.x, p.z - player.pos.z);
+  player.headingTarget = player.facing;
 }
 function primaryBonus(moveType) {
   return player.cfg.moveType === moveType ? 1.45 : 1.0;
@@ -4490,18 +4498,25 @@ function triggerMelee() {
   const fxScale = auraFxScale();
   const mult = auraMult();
   const range = 3.0 + state.aura * 0.013;
-  /* Face the nearest shape in reach, else movement or facing. */
-  let nearest = null, nearestD = range + 1.3;
+  /* Auto-face the nearest shape in a wide front cone and in
+     reach, so the head turns to the enemy. The reference is
+     the desired heading while steering, else current facing.
+     Camera then swings behind the new heading with its lag.
+     No target: melee goes along the character heading. */
+  const refHeading = (movePointer.id !== null && movePointer.mag > 0.12)
+    ? player.headingTarget : player.facing;
+  let nearest = null, nearestD = range + 1.6;
   enemies.forEach(e => {
     if (e.dead) return;
     const d = e.pos.distanceTo(player.pos);
-    if (d < nearestD) { nearestD = d; nearest = e; }
+    if (d >= nearestD) return;
+    const ang = Math.atan2(e.pos.x - player.pos.x, e.pos.z - player.pos.z);
+    let diff = ang - refHeading;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) <= 1.85) { nearestD = d; nearest = e; }
   });
   if (nearest) faceToward(nearest.pos);
-  else if (movePointer.id !== null && movePointer.mag > 0.12) {
-    const mw = screenToWorldInput(movePointer.dx, movePointer.dy);
-    player.facing = Math.atan2(mw.x, mw.z);
-  }
   const fwd = new THREE.Vector3(Math.sin(player.facing), 0, Math.cos(player.facing));
   const side = new THREE.Vector3(fwd.z, 0, -fwd.x);
   const front = player.pos.clone().addScaledVector(fwd, range * 0.62);
@@ -5863,6 +5878,7 @@ function updatePlant(dt) {
   } else {
     player.pos.addScaledVector(to.normalize(), step);
     player.facing = Math.atan2(to.x, to.z);
+    player.headingTarget = player.facing;
     if (Math.random() < dt * 34) {
       emberFx(player.pos.clone().add(new THREE.Vector3(0, 0.5, 0)),
         new THREE.Vector3(0, 0.6, 0), 0.07, 0.4, BOMB_AMBER);
@@ -7190,12 +7206,17 @@ function tryDashVector(dx, dz) {
   player.dashCd = 0.65;
   player.dashDir.set(dx / len, 0, dz / len);
   player.lastMoveDir.copy(player.dashDir);
-  player.facing = Math.atan2(player.dashDir.x, player.dashDir.z);
+  player.headingTarget = Math.atan2(player.dashDir.x, player.dashDir.z);
   sfx.dash();
   updateDashButton();
   return true;
 }
-function tryDash(dirX) { return tryDashVector(dirX, 0); }
+function tryDash(dirX) {
+  /* Desktop double-tap: dash to the character side, heading
+     turns there and the camera swings behind it. */
+  const rx = -Math.cos(player.facing), rz = Math.sin(player.facing);
+  return tryDashVector(rx * dirX, rz * dirX);
+}
 function keyMoveVector() {
   let x = 0, y = 0;
   if (keys['a'] || keys['arrowleft']) x -= 1;
@@ -7205,17 +7226,9 @@ function keyMoveVector() {
   return { x, y };
 }
 function dashFromButton() {
-  if (movePointer.id !== null && movePointer.mag > 0.12) {
-    const w = screenToWorldInput(movePointer.dx, movePointer.dy);
-    return tryDashVector(w.x, w.z);
-  }
-  const kv = keyMoveVector();
-  if (kv.x || kv.y) { const w = screenToWorldInput(kv.x, kv.y);
-    return tryDashVector(w.x, w.z); }
-  if (player.vel.length() > 1) return tryDashVector(player.vel.x, player.vel.z);
-  if (player.lastMoveDir.lengthSq() > 0.01) {
-    return tryDashVector(player.lastMoveDir.x, player.lastMoveDir.z);
-  }
+  /* Boost goes where the character head is pointing. While
+     steering into a turn that is the current heading, not a
+     camera-relative side vector, so camera and dash agree. */
   return tryDashVector(Math.sin(player.facing), Math.cos(player.facing));
 }
 
@@ -7600,6 +7613,35 @@ const camTarget = new THREE.Vector3();
 let trailTimer = 0;
 let moveTrailTimer = 0;
 
+/* Heading-locked steering. The stick sets a desired heading
+   relative to the camera at the moment that stick direction is
+   chosen. That camera reference is anchored while the stick
+   direction stays roughly constant, so holding right turns the
+   character east and settles there instead of spiralling as the
+   camera catches up. Sweeping the stick to a new direction
+   re-anchors to the current camera, so left and right arc the
+   character around and down makes a U-turn toward the camera. */
+const PLAYER_TURN_RATE = 6.4;      // rad/s, quick but visible
+const HEADING_REANCHOR = 0.45;     // rad of stick sweep
+let headingAnchorYaw = null;
+let headingAnchorStick = null;
+function angleDiff(a, b) {
+  let d = a - b;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+function turnHeadingToward(target, dt, rate) {
+  const diff = angleDiff(target, player.facing);
+  if (Math.abs(diff) < 0.0005) { player.facing = target; return diff; }
+  /* Ease the last part of the turn so the head settles, while
+     the bulk of a sharp turn happens fast enough to read. */
+  const ease = 0.35 + 0.65 * Math.min(1, Math.abs(diff) / 0.7);
+  const step = Math.sign(diff) *
+    Math.min(Math.abs(diff), rate * ease * dt);
+  player.facing += step;
+  return angleDiff(target, player.facing);
+}
 function updatePlayer(dt) {
   const cfg = player.cfg;
   const input = new THREE.Vector2();
@@ -7610,11 +7652,37 @@ function updatePlayer(dt) {
   const kv = keyMoveVector();
   input.x += kv.x; input.y += kv.y;
   if (input.length() > 1) input.normalize();
-  const worldIn = screenToWorldInput(input.x, input.y);
-  input.set(worldIn.x, worldIn.z);
-  if (input.length() > 0.12) {
-    player.lastMoveDir.set(input.x, 0, input.y).normalize();
+  const inputMag = input.length();
+  if (inputMag > 0.12) {
+    const stickAngle = Math.atan2(input.y, input.x);
+    if (headingAnchorYaw === null ||
+        Math.abs(angleDiff(stickAngle, headingAnchorStick)) > HEADING_REANCHOR) {
+      headingAnchorYaw = camYaw;
+      headingAnchorStick = stickAngle;
+    }
+    const worldIn = screenToWorldInput(input.x, input.y, headingAnchorYaw);
+    player.headingTarget = Math.atan2(worldIn.x, worldIn.z);
+  } else {
+    headingAnchorYaw = null;
+    headingAnchorStick = null;
+    /* Idle with a shape close in the front arc: head turns to
+       it, camera follows behind. No snap, same turn rate. */
+    if (player.dashT <= 0 && !state.dialogue) {
+      let best = null, bestD = 4.6;
+      enemies.forEach(e => {
+        if (e.dead) return;
+        const d = e.pos.distanceTo(player.pos);
+        if (d >= bestD) return;
+        const ang = Math.atan2(e.pos.x - player.pos.x, e.pos.z - player.pos.z);
+        if (Math.abs(angleDiff(ang, player.facing)) < 1.15) {
+          bestD = d; best = ang;
+        }
+      });
+      if (best !== null) player.headingTarget = best;
+    }
   }
+  const headingErr = angleDiff(player.headingTarget, player.facing);
+  player.lastMoveDir.set(Math.sin(player.facing), 0, Math.cos(player.facing));
 
   player.dashCd = Math.max(0, player.dashCd - dt);
   state.melee.cd = Math.max(0, state.melee.cd - dt);
@@ -7626,6 +7694,7 @@ function updatePlayer(dt) {
 
   if (player.dashT > 0) {
     player.dashT -= dt;
+    turnHeadingToward(player.headingTarget, dt, PLAYER_TURN_RATE * 1.7);
     player.vel.copy(player.dashDir).multiplyScalar(player.cfg.id === 'orb5' ? 19 : 16);
     trailTimer -= dt;
     if (trailTimer <= 0) {
@@ -7640,15 +7709,16 @@ function updatePlayer(dt) {
       trails.push({ m: ghost, t: 0 });
     }
   } else {
-    const targetVel = new THREE.Vector3(input.x, 0, input.y).multiplyScalar(cfg.speed * 1.22 * (state.auraCharging ? 0.32 : 1));
+    /* Turn first, travel along the heading. Speed dips while
+       the head is still swinging round, so a sharp turn arcs
+       instead of strafing sideways. */
+    turnHeadingToward(player.headingTarget, dt, PLAYER_TURN_RATE);
+    const turnFactor = 0.35 + 0.65 * Math.max(0, Math.cos(headingErr));
+    const headX = Math.sin(player.facing), headZ = Math.cos(player.facing);
+    const targetVel = new THREE.Vector3(headX, 0, headZ)
+      .multiplyScalar(cfg.speed * 1.22 * inputMag * turnFactor *
+        (state.auraCharging ? 0.32 : 1));
     player.vel.lerp(targetVel, 1 - Math.pow(0.0001, dt)); // snappy but smooth
-    if (input.length() > 0.12) {
-      const want = Math.atan2(input.x, input.y);
-      let diff = want - player.facing;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      player.facing += diff * Math.min(1, dt * 14);
-    }
   }
   if (!state.plant.active || !state.plant.target) player.pos.addScaledVector(player.vel, dt);
   player.pos.x = THREE.MathUtils.clamp(player.pos.x, -ARENA.x, ARENA.x);
@@ -7991,16 +8061,24 @@ function updateChargeRing() {
   els.slashCharge.style.display = 'none';
 }
 
-/* Behind view camera: behind and above the orb, looking
-   forward over it toward the horizon. Yaw eases behind the
-   movement direction so monsters come from the front. */
+/* Heading-locked behind camera: stuck behind the character
+   back, looking where the character looks. Yaw is a damped
+   spring chasing the character heading with a deliberate
+   slight lag, so during a sharp turn the orb side and full
+   form show briefly before the camera settles behind it.
+   No free orbit, no fixed north. */
 let camYaw = Math.PI;
+let camYawVel = 0;
 let camSnap = true;
+const CAM_SPRING_K = 62;       // stiffness, settle about 0.4s
+const CAM_SPRING_C = 14.5;     // damping, near critical
+const CAM_MAX_YAW_RATE = 5.2;  // rad/s cap, no nausea whip
 function camForward() { return { x: Math.sin(camYaw), z: Math.cos(camYaw) }; }
-function screenToWorldInput(ix, iy) {
-  const f = camForward();
-  const rx = -f.z, rz = f.x; /* screen right in world */
-  return { x: rx * ix + f.x * (-iy), z: rz * ix + f.z * (-iy) };
+function screenToWorldInput(ix, iy, yaw) {
+  const y = yaw === undefined ? camYaw : yaw;
+  const fx = Math.sin(y), fz = Math.cos(y);
+  const rx = -fz, rz = fx; /* screen right in world */
+  return { x: rx * ix + fx * (-iy), z: rz * ix + fz * (-iy) };
 }
 function updateCamera(dt) {
   let wantPos, wantLook, wantFov = 47;
@@ -8015,13 +8093,24 @@ function updateCamera(dt) {
     /* Behind view: camera behind the orb, far enough back to
        read a good scale of map, orb low-centre, horizon ahead. */
     wantFov = 58;
-    if (player.moving && !state.dialogue) {
-      let diff = player.facing - camYaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      const maxTurn = 1.5 * dt;
-      camYaw += THREE.MathUtils.clamp(diff, -maxTurn, maxTurn) *
-        Math.min(1, dt * 3.2 + 0.35);
+    {
+      /* Spring chase with lag. Sub-step so a long frame cannot
+         make the spring overshoot or whip. Story moments use
+         the fixed story framing, then play swings back behind
+         the heading when dialogue ends. */
+      const targetYaw = state.dialogue ? Math.PI : player.facing;
+      const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
+      const h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        const diff = angleDiff(targetYaw, camYaw);
+        const accel = CAM_SPRING_K * diff - CAM_SPRING_C * camYawVel;
+        camYawVel = THREE.MathUtils.clamp(
+          camYawVel + accel * h, -CAM_MAX_YAW_RATE, CAM_MAX_YAW_RATE);
+        camYaw += camYawVel * h;
+        if (Math.abs(diff) < 0.0015 && Math.abs(camYawVel) < 0.01) {
+          camYaw = targetYaw; camYawVel = 0; break;
+        }
+      }
     }
     const f = camForward();
     const dist = 14.5, height = 7.8;
@@ -8030,6 +8119,12 @@ function updateCamera(dt) {
     wantLook = new THREE.Vector3(
       player.pos.x + f.x * 10.5, 1.0, player.pos.z + f.z * 10.5);
     if (camSnap) {
+      camYaw = player.facing; camYawVel = 0;
+      const sf = camForward();
+      wantPos.set(player.pos.x - sf.x * dist, height,
+        player.pos.z - sf.z * dist);
+      wantLook.set(player.pos.x + sf.x * 10.5, 1.0,
+        player.pos.z + sf.z * 10.5);
       camera.position.copy(wantPos);
       camTarget.copy(wantLook);
       camSnap = false;
@@ -8039,9 +8134,10 @@ function updateCamera(dt) {
     camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 5);
     camera.updateProjectionMatrix();
   }
-  const k = 1 - Math.pow(0.001, dt);
+  const k = 1 - Math.pow(0.0000001, dt);
   camera.position.lerp(wantPos, state.screen === 'game' ? k : Math.min(1, dt * 6));
-  camTarget.lerp(wantLook, Math.min(1, dt * 8));
+  camTarget.lerp(wantLook, state.screen === 'game'
+    ? 1 - Math.pow(0.0000001, dt) : Math.min(1, dt * 8));
   if (state.shake > 0) {
     state.shake = Math.max(0, state.shake - dt * 1.4);
     camera.position.x += (Math.random() - 0.5) * state.shake;
@@ -8169,6 +8265,11 @@ window.__game = {
   advanceDialogue, endDialogue, currentZone, currentFlow, currentLevel, shapesRemaining, STORY, LEVEL1, LEVEL2, LEVEL3, LEVEL4, LEVEL5, LEVEL6, LEVELS, progress, hurtPlayer, beatLines, activeDestructibles, whitePulseTap, fireWhitePulseAt, clearWhitePulse, triggerTimeStop, endTimeStop, triggerJackhammer, robot, levelCleared, refreshLevelCards,
   magnetTap, clearMagnet, auraMult, startAuraCharge, stopAuraCharge, swapTap, plantTap, triggerNuke,
   movePointer, attackPointer, resetJoystick, resetAllInput, dashFromButton, triggerMelee, movePadGeometry, inMovePad,
+  get camYaw() { return camYaw; },
+  get camYawVel() { return camYawVel; },
+  get headingErr() { return angleDiff(player.headingTarget, player.facing); },
+  get camErr() { return angleDiff(player.facing, camYaw); },
+  heading: { PLAYER_TURN_RATE, CAM_SPRING_K, CAM_SPRING_C, CAM_MAX_YAW_RATE },
   get bends() { return bends; },
   clearBends, explodeBend, crackJumpTap, auraFxScale,
   applySlashStroke, fireFireball,
