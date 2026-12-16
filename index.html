@@ -215,11 +215,12 @@
     text-shadow:0 1px 6px rgba(0,0,0,.8); transition:opacity .6s ease;
   }
 
-  /* Floating left movement sphere: invisible at rest, pops up
-     at the left thumb when it touches, hides on release. */
-  #joystick { position:absolute; z-index:8; left:76px; top:70%;
-    width:116px; height:116px; border-radius:50%; pointer-events:none;
-    touch-action:none; transform:translate(-50%,-50%) scale(.82);
+  /* Fixed low movement pad: a subtle ring/sphere anchored at
+     18% across, 86% down. Movement starts only on this pad, so
+     the whole field above it stays free for attack touches. */
+  #joystick { position:absolute; z-index:8; left:18%; top:86%;
+    width:104px; height:104px; border-radius:50%; pointer-events:none;
+    touch-action:none; transform:translate(-50%,-50%) scale(.94);
     border:1px solid rgba(255,255,255,.42);
     background:
       radial-gradient(circle at 32% 24%, rgba(255,255,255,.98) 0 7%, rgba(255,255,255,.48) 15%, transparent 34%),
@@ -229,18 +230,18 @@
       inset 10px 12px 24px rgba(255,255,255,.24),
       0 16px 30px rgba(0,0,0,.52),
       0 0 0 7px rgba(10,13,40,.24);
-    opacity:0; transition:opacity .14s ease, transform .14s ease;
+    opacity:.5; transition:opacity .14s ease, transform .14s ease;
   }
-  #joystick::before { content:""; position:absolute; left:18px; top:13px;
-    width:34px; height:20px; border-radius:50%; transform:rotate(-24deg);
+  #joystick::before { content:""; position:absolute; left:16px; top:11px;
+    width:30px; height:18px; border-radius:50%; transform:rotate(-24deg);
     background:radial-gradient(ellipse, rgba(255,255,255,.95), rgba(255,255,255,0) 70%);
     pointer-events:none; }
-  #joystick::after { content:""; position:absolute; left:50%; bottom:-13px;
-    width:82px; height:18px; border-radius:50%; transform:translateX(-50%);
+  #joystick::after { content:""; position:absolute; left:50%; bottom:-11px;
+    width:74px; height:16px; border-radius:50%; transform:translateX(-50%);
     background:radial-gradient(ellipse, rgba(0,0,0,.48), rgba(0,0,0,0) 70%);
     pointer-events:none; z-index:-1; }
   #joystick.active { opacity:.96; border-color:rgba(255,255,255,.82); transform:translate(-50%,-50%) scale(1); }
-  #joystick-nub { position:absolute; left:50%; top:50%; width:48px; height:48px;
+  #joystick-nub { position:absolute; left:50%; top:50%; width:44px; height:44px;
     border-radius:50%; pointer-events:none;
     border:1px solid rgba(255,255,255,.72);
     background:
@@ -416,7 +417,7 @@
       <svg viewBox="0 0 24 24" fill="none"><path d="M7 11V6.5a1.8 1.8 0 0 1 3.6 0V5a1.8 1.8 0 0 1 3.6 0v1.5a1.8 1.8 0 0 1 3.6 0V11c0 5-2.4 9-6.4 9S5 16.6 5 13.2V11a2 2 0 0 1 2-2Z" fill="#f2f4ff"/><path d="M5 13h13" stroke="rgba(20,22,40,.35)" stroke-width="1.6"/></svg>
       <span class="melee-name" id="melee-name">Melee</span><span class="cd"></span></button>
     <div id="joystick" aria-hidden="true"><div id="joystick-nub"></div></div>
-    <div id="help-line">Left thumb moves, right buttons fight.<br>Pick Fire, then tap shapes. Pick Slash, then draw.</div>
+    <div id="help-line">Touch the low left pad to move, right buttons fight.<br>Pick Fire, then tap shapes. Pick Slash, then draw.</div>
   </div>
 
   <div id="banner" class="hidden">
@@ -5547,11 +5548,11 @@ function updateWhitePulse(dt) {
 function flowHelp(ph) {
   const id = player.cfg.id;
   if (ph.id === 'opening') {
-    if (id === 'orb2') return 'Left thumb moves, right buttons fight. Spark Palm melee. Magnetize: tap red, tap blue, they smash. White Pulse: tap a point, drag a whole cluster together.';
-    if (id === 'orb3') return 'Left thumb moves, right buttons fight. Bomb Punch melee. Swap: tap a shape or object, trade places, it gets a bomb. Plant: tap points, blast there, leave bombs.';
-    if (id === 'orb4') return 'Left thumb moves, right buttons fight. Ripple Palm melee. Bend: draw bent space to block shapes. Circle one to isolate it. Crack: tap to jump.';
-    if (id === 'orb5') return 'Left thumb moves, right buttons fight, Boost twice as far. Robot Fist melee. Time Stop freezes the world. Jackhammer: robot punches everything in front.';
-    return 'Left thumb moves, right buttons fight. Flame Arc melee. Tap Fire then a shape. Pick Slash and draw to cut. Hold Aura to charge.';
+    if (id === 'orb2') return 'Low left pad moves, right buttons fight. Spark Palm melee. Magnetize: tap red, tap blue, they smash. White Pulse: tap a point, drag a whole cluster together.';
+    if (id === 'orb3') return 'Low left pad moves, right buttons fight. Bomb Punch melee. Swap: tap a shape or object, trade places, it gets a bomb. Plant: tap points, blast there, leave bombs.';
+    if (id === 'orb4') return 'Low left pad moves, right buttons fight. Ripple Palm melee. Bend: draw bent space to block shapes. Circle one to isolate it. Crack: tap to jump.';
+    if (id === 'orb5') return 'Low left pad moves, right buttons fight, Boost twice as far. Robot Fist melee. Time Stop freezes the world. Jackhammer: robot punches everything in front.';
+    return 'Low left pad moves, right buttons fight. Flame Arc melee. Tap Fire then a shape. Pick Slash and draw to cut. Hold Aura to charge.';
   }
   if (ph.id === 'pressure' && id === 'orb2') return 'Farther apart means a harder magnet smash. Props work too.';
   if (ph.boss && id === 'orb2') return 'Bosses are heavy. Magnetize them into props and walls.';
@@ -7139,11 +7140,11 @@ $('d-skip').addEventListener('pointerdown', e => { e.stopPropagation(); endDialo
 
 /* ============================================================
    Controls, exactly as Maxwell described:
-   left thumb moves on an invisible floating sphere that pops
-   up where it touches and hides on release. Right bottom is
-   the fight cluster: Boost biggest in the corner, melee
-   beside it, abilities in a casual arc above. Open field is
-   attack space. The page itself never scrolls.
+   movement starts only on the fixed low left pad. Right
+   bottom is the fight cluster: Boost biggest in the corner,
+   melee beside it, abilities in a casual arc above. Every
+   touch outside the pad is attack space, including the old
+   bottom-third area above the pad. The page never scrolls.
    ============================================================ */
 const raycaster = new THREE.Raycaster();
 function enemyAtScreen(x, y, forgivingPx) {
@@ -7218,13 +7219,27 @@ function dashFromButton() {
   return tryDashVector(Math.sin(player.facing), Math.cos(player.facing));
 }
 
-/* Floating left sphere: invisible at rest, pops up at the
-   thumb, short throw, small deadzone, full speed with a
-   modest drag. A quick tap in the left zone still fires the
-   armed tap ability; dragging past a small threshold moves.
-   Latest thumb always wins, so a lost finger lift can never
-   lock movement. */
-const JOY_DEADZONE = 5, JOY_FULL = 30, JOY_KNOB_MAX = 34, JOY_DRAG_PX = 12;
+/* Fixed low pad: centre 18% across, 86% down, tight touch
+   radius about 62px on a 390px-wide phone. A touch must start
+   inside that circle to move; the base never follows the
+   thumb. Dragging outside the pad keeps moving. Latest thumb
+   always wins, so a lost finger lift can never lock movement. */
+const JOY_DEADZONE = 8, JOY_FULL = 52, JOY_KNOB_MAX = 32, JOY_DRAG_PX = 12;
+function movePadGeometry() {
+  const rect = frame.getBoundingClientRect();
+  const radius = THREE.MathUtils.clamp(Math.min(rect.width, rect.height) * 0.16, 52, 68);
+  return {
+    rect, radius,
+    cx: rect.left + rect.width * 0.18,
+    cy: rect.top + rect.height * 0.86,
+    localX: rect.width * 0.18,
+    localY: rect.height * 0.86
+  };
+}
+function inMovePad(clientX, clientY) {
+  const pad = movePadGeometry();
+  return Math.hypot(clientX - pad.cx, clientY - pad.cy) <= pad.radius;
+}
 const TAP_ABILITIES = ['plant', 'swap', 'magnetize', 'whitepulse', 'crack', 'fireball'];
 function fireArmedTap(x, y) {
   if (state.ability === 'plant') { plantTap(x, y); return true; }
@@ -7259,18 +7274,20 @@ function setJoystickFromEvent(e) {
     'translate(calc(-50% + ' + kx + 'px), calc(-50% + ' + ky + 'px))';
 }
 function beginMovePointer(e) {
-  const rect = frame.getBoundingClientRect();
+  const pad = movePadGeometry();
   movePointer.id = e.pointerId;
-  movePointer.originX = movePointer.startX = e.clientX;
-  movePointer.originY = movePointer.startY = e.clientY;
+  /* Vector is measured from the fixed pad centre, not from
+     wherever inside the pad the thumb landed. */
+  movePointer.originX = pad.cx;
+  movePointer.originY = pad.cy;
+  movePointer.startX = e.clientX;
+  movePointer.startY = e.clientY;
   movePointer.startT = movePointer.lastT = performance.now();
   movePointer.activated = false;
   movePointer.dx = 0; movePointer.dy = 0; movePointer.mag = 0;
-  /* Base stays inside its left bottom border, never up top. */
-  const bx = THREE.MathUtils.clamp(e.clientX - rect.left, 62, rect.width * 0.5 - 10);
-  const by = THREE.MathUtils.clamp(e.clientY - rect.top, rect.height * 0.64 + 40, rect.height - 62);
-  els.joystick.style.left = bx + 'px';
-  els.joystick.style.top = by + 'px';
+  /* Base is fixed low; it never pops up to the thumb. */
+  els.joystick.style.left = pad.localX + 'px';
+  els.joystick.style.top = pad.localY + 'px';
   els.joystick.classList.add('active');
   try { frame.setPointerCapture(e.pointerId); } catch (err) {}
   setJoystickFromEvent(e);
@@ -7279,22 +7296,20 @@ function resetJoystick() {
   movePointer.id = null;
   movePointer.dx = 0; movePointer.dy = 0; movePointer.mag = 0;
   movePointer.activated = false;
-  if (els.joystick) els.joystick.classList.remove('active');
+  if (els.joystick) {
+    els.joystick.classList.remove('active');
+    els.joystick.style.left = '18%';
+    els.joystick.style.top = '86%';
+  }
   if (els.joystickNub) {
     els.joystickNub.style.transform = 'translate(-50%,-50%)';
   }
 }
 function endMovePointer(e, cancelled) {
   if (e.pointerId !== movePointer.id) return false;
-  const wasTap = !cancelled && !movePointer.activated &&
-    performance.now() - movePointer.startT < 320;
-  const tx = movePointer.startX, ty = movePointer.startY;
+  /* Pad touch is movement only. Armed attacks fire from any
+     touch outside the pad, so a tap on the pad never attacks. */
   resetJoystick();
-  /* Quick left tap: armed ability fires, movement never stole it. */
-  if (wasTap && state.screen === 'game' && !state.dialogue &&
-      !state.auraCharging && TAP_ABILITIES.includes(state.ability)) {
-    fireArmedTap(tx, ty);
-  }
   return true;
 }
 els.dashBtn.addEventListener('pointerdown', e => {
@@ -7322,11 +7337,10 @@ frame.addEventListener('pointerdown', e => {
   if (state.screen !== 'game' || state.dialogue) return;
   const rect = frame.getBoundingClientRect();
   const localX = e.clientX - rect.left, localY = e.clientY - rect.top;
-  /* Left bottom zone is movement. It pops the sphere up at the
-     thumb; a quick tap there still fires the armed ability,
-     a drag moves. Latest thumb wins over any stale touch. */
-  const inMoveZone = localX < rect.width * 0.5 && localY > rect.height * 0.64;
-  if (inMoveZone) { beginMovePointer(e); return; }
+  /* Only a touch starting inside the fixed low pad moves.
+     Everything above or outside it, including enemies low on
+     the left, is an attack touch. Latest thumb wins. */
+  if (inMovePad(e.clientX, e.clientY)) { beginMovePointer(e); return; }
   if (state.auraCharging) return;
   /* Armed tap abilities work on the open field. Every attack
      finger counts, independent of the movement thumb. */
@@ -8154,7 +8168,7 @@ window.__game = {
   startGame, startLevel, retryZone, retryPhase, selectCharacter, showScreen, doSpecial, tryDash, tryDashVector, armAbility,
   advanceDialogue, endDialogue, currentZone, currentFlow, currentLevel, shapesRemaining, STORY, LEVEL1, LEVEL2, LEVEL3, LEVEL4, LEVEL5, LEVEL6, LEVELS, progress, hurtPlayer, beatLines, activeDestructibles, whitePulseTap, fireWhitePulseAt, clearWhitePulse, triggerTimeStop, endTimeStop, triggerJackhammer, robot, levelCleared, refreshLevelCards,
   magnetTap, clearMagnet, auraMult, startAuraCharge, stopAuraCharge, swapTap, plantTap, triggerNuke,
-  movePointer, attackPointer, resetJoystick, resetAllInput, dashFromButton, triggerMelee,
+  movePointer, attackPointer, resetJoystick, resetAllInput, dashFromButton, triggerMelee, movePadGeometry, inMovePad,
   get bends() { return bends; },
   clearBends, explodeBend, crackJumpTap, auraFxScale,
   applySlashStroke, fireFireball,

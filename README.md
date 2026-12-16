@@ -119,14 +119,17 @@ live in the `STORY` data in `index.html`, easy to rewrite.
 
 ## Controls
 
-- Left thumb moves: an invisible floating sphere pops up where the left
-  thumb touches in the bottom-left zone and hides on release. Short throw,
-  a small drag moves well. Right bottom is the fight cluster: Boost biggest
-  in the corner, melee beside it, ability icons in a casual arc above.
-  The page is locked: no pull to refresh, scroll or pinch zoom in play.
-- A quick tap in the left zone still fires the armed tap ability; dragging
-  moves. Armed tap abilities also work on the open field, so shapes and
-  objects near the orb can be tapped while moving.
+- Movement is a fixed low pad, centre 18% across and 86% down, with a
+  tight touch radius (about 62px on a 390px-wide phone). Movement starts
+  only when the thumb touches that pad; the base never follows the thumb,
+  and dragging outside the pad keeps moving. A subtle ring/sphere marks
+  the pad at rest and brightens when touched. Right bottom is the fight
+  cluster: Boost biggest in the corner, melee beside it, ability icons in
+  a casual arc above. The page is locked: no pull to refresh, scroll or
+  pinch zoom in play.
+- Every touch outside the pad is attack space, including the area above
+  the pad where enemies can now be tapped. A tap on the pad itself is
+  movement only and never fires an armed ability.
 - Melee button beside Boost, different per orb, short range, aura scales
   it: Flame Arc, Spark Palm, Bomb Punch, Ripple Palm, Robot Fist. Swap trades
   places with shapes or objects and leaves a bomb; buildings stay put, the
