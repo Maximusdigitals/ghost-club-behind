@@ -133,7 +133,8 @@ live in the `STORY` data in `index.html`, easy to rewrite.
 - Heading-locked camera: the pad sets a desired heading relative to
   the camera when that stick direction is chosen, the orb turns to it
   quickly and travels along its heading, and the camera springs in
-  behind its back with a slight lag. During a sharp turn the orb side
+  behind its back with a slower lag, zoomed out a little so more
+  terrain is visible at once. During a sharp turn the orb side
   shows briefly before the camera settles. Holding a direction settles
   on that heading, sweeping the stick arcs around, stick down makes a
   U-turn and the camera swings behind. Boost and melee go along the

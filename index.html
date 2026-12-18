@@ -7237,7 +7237,10 @@ function dashFromButton() {
    inside that circle to move; the base never follows the
    thumb. Dragging outside the pad keeps moving. Latest thumb
    always wins, so a lost finger lift can never lock movement. */
-const JOY_DEADZONE = 8, JOY_FULL = 52, JOY_KNOB_MAX = 32, JOY_DRAG_PX = 12;
+/* Full throw 53.1px: about 2 percent less sensitive than the
+   previous 52px, so the same thumb drag gives about 1.8
+   percent less magnitude without feeling sluggish. */
+const JOY_DEADZONE = 8, JOY_FULL = 53.1, JOY_KNOB_MAX = 32, JOY_DRAG_PX = 12;
 function movePadGeometry() {
   const rect = frame.getBoundingClientRect();
   const radius = THREE.MathUtils.clamp(Math.min(rect.width, rect.height) * 0.16, 52, 68);
@@ -7621,7 +7624,7 @@ let moveTrailTimer = 0;
    camera catches up. Sweeping the stick to a new direction
    re-anchors to the current camera, so left and right arc the
    character around and down makes a U-turn toward the camera. */
-const PLAYER_TURN_RATE = 6.4;      // rad/s, quick but visible
+const PLAYER_TURN_RATE = 6.0;      // rad/s, quick but visible
 const HEADING_REANCHOR = 0.45;     // rad of stick sweep
 let headingAnchorYaw = null;
 let headingAnchorStick = null;
@@ -8070,9 +8073,13 @@ function updateChargeRing() {
 let camYaw = Math.PI;
 let camYawVel = 0;
 let camSnap = true;
-const CAM_SPRING_K = 62;       // stiffness, settle about 0.4s
-const CAM_SPRING_C = 14.5;     // damping, near critical
-const CAM_MAX_YAW_RATE = 5.2;  // rad/s cap, no nausea whip
+const CAM_SPRING_K = 38;       // stiffness, slower tracking
+const CAM_SPRING_C = 11;       // damping, near critical
+const CAM_MAX_YAW_RATE = 4.0;  // rad/s cap, no nausea whip
+const CAM_DIST = 16.0;         // behind orb, zoomed out a little
+const CAM_HEIGHT = 8.6;
+const CAM_LOOK_AHEAD = 11.5;
+const CAM_FOV = 60;
 function camForward() { return { x: Math.sin(camYaw), z: Math.cos(camYaw) }; }
 function screenToWorldInput(ix, iy, yaw) {
   const y = yaw === undefined ? camYaw : yaw;
@@ -8092,7 +8099,7 @@ function updateCamera(dt) {
   } else {
     /* Behind view: camera behind the orb, far enough back to
        read a good scale of map, orb low-centre, horizon ahead. */
-    wantFov = 58;
+    wantFov = CAM_FOV;
     {
       /* Spring chase with lag. Sub-step so a long frame cannot
          make the spring overshoot or whip. Story moments use
@@ -8113,18 +8120,19 @@ function updateCamera(dt) {
       }
     }
     const f = camForward();
-    const dist = 14.5, height = 7.8;
     wantPos = new THREE.Vector3(
-      player.pos.x - f.x * dist, height, player.pos.z - f.z * dist);
+      player.pos.x - f.x * CAM_DIST, CAM_HEIGHT,
+      player.pos.z - f.z * CAM_DIST);
     wantLook = new THREE.Vector3(
-      player.pos.x + f.x * 10.5, 1.0, player.pos.z + f.z * 10.5);
+      player.pos.x + f.x * CAM_LOOK_AHEAD, 1.0,
+      player.pos.z + f.z * CAM_LOOK_AHEAD);
     if (camSnap) {
       camYaw = player.facing; camYawVel = 0;
       const sf = camForward();
-      wantPos.set(player.pos.x - sf.x * dist, height,
-        player.pos.z - sf.z * dist);
-      wantLook.set(player.pos.x + sf.x * 10.5, 1.0,
-        player.pos.z + sf.z * 10.5);
+      wantPos.set(player.pos.x - sf.x * CAM_DIST, CAM_HEIGHT,
+        player.pos.z - sf.z * CAM_DIST);
+      wantLook.set(player.pos.x + sf.x * CAM_LOOK_AHEAD, 1.0,
+        player.pos.z + sf.z * CAM_LOOK_AHEAD);
       camera.position.copy(wantPos);
       camTarget.copy(wantLook);
       camSnap = false;
@@ -8217,7 +8225,9 @@ function tick() {
   if (!state.timeStop.active) updateProjectiles(dt);
   updateFx(dt);
   updateRobot(dt);
-  updateCamera(Math.min(0.12, rawDt));
+  /* Camera uses game dt, not raw frame time, so tracking lag
+     stays the same in game seconds even when frames drop. */
+  updateCamera(dt);
   if (state.timeStop.active && state.timeStop.grayscale) {
     /* World in black and white, orb and robot in colour:
        gray pass with override material, then colour pass for
@@ -8269,7 +8279,9 @@ window.__game = {
   get camYawVel() { return camYawVel; },
   get headingErr() { return angleDiff(player.headingTarget, player.facing); },
   get camErr() { return angleDiff(player.facing, camYaw); },
-  heading: { PLAYER_TURN_RATE, CAM_SPRING_K, CAM_SPRING_C, CAM_MAX_YAW_RATE },
+  heading: { PLAYER_TURN_RATE, CAM_SPRING_K, CAM_SPRING_C, CAM_MAX_YAW_RATE,
+    CAM_DIST, CAM_HEIGHT, CAM_LOOK_AHEAD, CAM_FOV,
+    JOY_DEADZONE, JOY_FULL },
   get bends() { return bends; },
   clearBends, explodeBend, crackJumpTap, auraFxScale,
   applySlashStroke, fireFireball,
